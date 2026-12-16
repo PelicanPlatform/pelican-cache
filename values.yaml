@@ -46,6 +46,8 @@ cache:
 # -- All values default to empty string, which omits the setting from the config
 # -- and lets Pelican use its built-in defaults.
 cacheConfig:
+  # -- Absolute path to directory XRootd will use for storage (XRootd-less Cache creates BadgerDB here)
+  storageLocation: "/cache"
   # -- Number of blocks to prefetch (e.g. 10)
   blocksToPrefetch: ""
   # -- Maximum concurrent requests (e.g. 240; guidance: 10x core count)
