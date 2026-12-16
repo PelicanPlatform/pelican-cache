@@ -508,6 +508,14 @@ helm template my-cache . -f ci/uw-osdf-cache-values.yaml
 helm diff upgrade my-cache . -f my-values.yaml
 ```
 
+### Packaging a HelmChart and pushing to Harbor
+
+```
+helm package .
+helm registry login hub.osg-htc.org
+helm push *.tgz oci://hub.osg-htc.org/pelican_platform
+```
+
 ## License
 
 See repository license.
