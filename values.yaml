@@ -94,7 +94,6 @@ logging:
     # -- Provision a dedicated PVC for the /var/log/pelican volume.
     # -- When false, the pelican directory on the data volume is mounted at
     # -- /var/log/pelican (the same directory is accessible at /cache/pelican).
-    # -- Logrotate always runs.
     separateVolume: true
     # -- Name of an existing PVC to use for logs; if not set, will create
     # -- a new PVC using the storageClass and size parameters below.
@@ -105,6 +104,18 @@ logging:
     # -- Logging PVC size when creating a new PVC; this must be specified
     # -- unless you are using existingClaim.
     size: 50Gi
+
+# -- Replace logrotate with a sidecar for viewing logs.
+logviewer:
+  # -- Log rotation must be configured separately when enabled.
+  enabled: false
+  resources:
+    requests:
+      cpu: "1"
+      memory: "500M"
+    limits:
+      cpu: "2"
+      memory: "2G"
 
 # -- Logrotate sidecar configuration
 logrotate:
@@ -131,9 +142,9 @@ loggingConfig:
   #   Scitokens: warn
   #   Http: warn
   #   Xrd: warn
-  # -- Log file size threshold that triggers rotation
+  # -- Logrotate file size threshold that triggers rotation (ignored by logviewer)
   rotateSize: 500M
-  # -- Number of rotated log files to keep
+  # -- Number of rotated log files to keep (ignored by logviewer)
   rotateCount: 10
 
 # -- Database configuration

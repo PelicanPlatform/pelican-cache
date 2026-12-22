@@ -73,11 +73,13 @@ jobs:
         run: |
           check_mounts() {
             local separate="$1"
-            shift
-            helm template test-release . "$@" --set logging.persistence.separateVolume="$separate" --set logging.persistence.storageClass=standard --show-only templates/deployment.yaml |
-              awk -v separate="$separate" '
+            local viewer="$2"
+            shift 2
+            helm template test-release . "$@" --set logging.persistence.separateVolume="$separate" --set logging.persistence.storageClass=standard --set logviewer.enabled="$viewer" --show-only templates/deployment.yaml |
+              awk -v separate="$separate" -v viewer="$viewer" '
                 /^        - name: pelican-cache$/ { container = "pelican-cache" }
                 /^        - name: logrotate$/ { container = "logrotate" }
+                /^        - name: logviewer$/ { container = "logviewer" }
                 /^      volumes:$/ { container = "" }
                 container && /^            - name: / { volume = $3 }
                 container && /^              mountPath: \/var\/log\/?$/ { bad = 1 }
@@ -89,11 +91,48 @@ jobs:
                     found[container]++
                   } else bad = 1
                 }
-                END { if (bad || found["pelican-cache"] != 1 || found["logrotate"] != 1) exit 1 }
+                END {
+                  sidecar = viewer == "true" ? "logviewer" : "logrotate"
+                  other = viewer == "true" ? "logrotate" : "logviewer"
+                  if (bad || found["pelican-cache"] != 1 || found[sidecar] != 1 || found[other] != 0) exit 1
+                }
               '
           }
-          check_mounts false ${{ matrix.args }}
-          check_mounts true ${{ matrix.args }}
+          for separate in false true; do
+            for viewer in false true; do
+              check_mounts "$separate" "$viewer" ${{ matrix.args }}
+            done
+          done
+
+      - name: Check log sidecar configuration
+        run: |
+          default="$(helm template test-release . ${{ matrix.args }})"
+          printf '%s\n' "$default" | grep -F 'pelican.logrotate: |'
+          printf '%s\n' "$default" | grep -F 'mountPath: /etc/logrotate.d/'
+          viewer="$(helm template test-release . ${{ matrix.args }} --set logviewer.enabled=true)"
+          printf '%s\n' "$viewer" | grep -F 'image: "alpine:latest"'
+          printf '%s\n' "$viewer" | grep -F 'command: ["sleep", "infinity"]'
+          if printf '%s\n' "$viewer" | grep -E 'logrotate|log-rotate-config'; then
+            echo "::error::Logrotate configuration is present with logviewer enabled"
+            exit 1
+          fi
+
+      - name: Check independent sidecar resources
+        run: |
+          check_resources() {
+            local viewer="$1" sidecar="$2" expected="$3"
+            helm template test-release . ${{ matrix.args }} --set logviewer.enabled="$viewer" \
+              --set logrotate.resources.requests.cpu=333m --set logviewer.resources.requests.cpu=777m \
+              --show-only templates/deployment.yaml |
+              awk -v sidecar="$sidecar" -v expected="$expected" '
+                /^        - name: / { container = $3 }
+                /^      volumes:$/ { container = "" }
+                container == sidecar && $1 == "cpu:" && $2 == expected { found++ }
+                END { if (found != 1) exit 1 }
+              '
+          }
+          check_resources false logrotate 333m
+          check_resources true logviewer 777m
 
   required-values:
     name: Required values validation

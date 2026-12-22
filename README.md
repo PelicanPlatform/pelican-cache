@@ -61,7 +61,8 @@ The chart deploys a single Pod with two containers:
 | Container | Purpose | Optional |
 |---|---|---|
 | `pelican-cache` | Main Pelican cache process | No |
-| `logrotate` | Rotates Pelican log files | No |
+| `logrotate` | Rotates Pelican log files; can also be used to view them | Default sidecar |
+| `logviewer` | Provides tools for viewing Pelican log files without logrotate | Replaces `logrotate` when enabled |
 
 ### Pelican Configuration
 
@@ -132,14 +133,20 @@ Set `issuerKey.existingSecret` to that Secret name.
 
 | Parameter | Default | Description |
 |---|---|---|
-| `logging.persistence.separateVolume` | `true` | Provision a dedicated PVC for `/var/log/pelican`; when `false`, the `pelican` directory on the data volume is mounted at `/var/log/pelican` and also accessible at `/cache/pelican`. Logrotate always runs. |
+| `logging.persistence.separateVolume` | `true` | Provision a dedicated PVC for `/var/log/pelican`; when `false`, the `pelican` directory on the data volume is mounted at `/var/log/pelican` and also accessible at `/cache/pelican`. |
 | `logging.persistence.existingClaim` | `""` | Existing logging PVC name (if set, ignores `storageClass` and `size`) |
 | `logging.persistence.storageClass` | `""` | StorageClass for new logging PVC (required if `existingClaim` is not set and `separateVolume=true`) |
 | `logging.persistence.size` | `50Gi` | Logging PVC size (used when creating a new PVC) |
 | `loggingConfig.level` | `INFO` | Global Pelican log level |
 | `loggingConfig.cache` | `{}` | Per-subsystem log levels (map, e.g. `{Pss: debug, Pfc: debug}`) |
-| `loggingConfig.rotateSize` | `500M` | Log file size threshold that triggers rotation |
-| `loggingConfig.rotateCount` | `10` | Number of rotated log files to keep |
+| `logviewer.enabled` | `false` | Replace logrotate with an Alpine log-viewing sidecar |
+| `loggingConfig.rotateSize` | `500M` | Logrotate file size threshold; ignored when `logviewer.enabled` is `true` |
+| `loggingConfig.rotateCount` | `10` | Number of rotated log files to keep; ignored when `logviewer.enabled` is `true` |
+
+With `logviewer.enabled: true`, the chart does not configure log rotation.
+Configure Pelican's own log rotation separately to avoid unbounded log growth.
+For example, view logs with `kubectl exec -it <pod> -c logviewer -- less /var/log/pelican/<logfile>`.
+The viewer uses `alpine:latest` and its own `logviewer.resources` settings.
 
 ### Database (customization required)
 
@@ -280,6 +287,10 @@ Note: When `hostNetwork` is enabled, a Service does not get created, in which ca
 | `logrotate.resources.requests.memory` | `500M` | Logrotate memory request |
 | `logrotate.resources.limits.cpu` | `2` | Logrotate CPU limit |
 | `logrotate.resources.limits.memory` | `2G` | Logrotate memory limit |
+| `logviewer.resources.requests.cpu` | `1` | Logviewer CPU request |
+| `logviewer.resources.requests.memory` | `500M` | Logviewer memory request |
+| `logviewer.resources.limits.cpu` | `2` | Logviewer CPU limit |
+| `logviewer.resources.limits.memory` | `2G` | Logviewer memory limit |
 
 ### Optional Components
 
