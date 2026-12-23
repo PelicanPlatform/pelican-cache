@@ -1,11 +1,15 @@
 # Patterns to ignore when building packages.
-.git
-.gitignore
-.helmignore
 reference/
 test.yaml
 *.swp
 *.bak
 *.tmp
 *~
+*.tar*
+*.tgz
+/.*
+/ai
+/Taskfile.yml
 .DS_Store
+AGENTS.md
+CLAUDE.md
