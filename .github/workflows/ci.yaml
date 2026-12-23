@@ -77,7 +77,7 @@ jobs:
             helm template test-release . "$@" --set logging.persistence.separateVolume="$separate" --set logging.persistence.storageClass=standard --show-only templates/deployment.yaml |
               awk -v separate="$separate" '
                 /^        - name: pelican-cache$/ { container = "pelican-cache" }
-                /^        - name: logrotate$/ { container = "logrotate" }
+                /^        - name: logviewer$/ { container = "logviewer" }
                 /^      volumes:$/ { container = "" }
                 container && /^            - name: / { volume = $3 }
                 container && /^              mountPath: \/var\/log\/?$/ { bad = 1 }
@@ -89,11 +89,51 @@ jobs:
                     found[container]++
                   } else bad = 1
                 }
-                END { if (bad || found["pelican-cache"] != 1 || found["logrotate"] != 1) exit 1 }
+                END { if (bad || found["pelican-cache"] != 1 || found["logviewer"] != 1) exit 1 }
               '
           }
-          check_mounts false ${{ matrix.args }}
-          check_mounts true ${{ matrix.args }}
+          for separate in false true; do
+            check_mounts "$separate" ${{ matrix.args }}
+          done
+
+      - name: Check logviewer and Pelican rotation
+        run: |
+          default="$(helm template test-release . ${{ matrix.args }})"
+          printf '%s\n' "$default" | grep -F 'name: logviewer'
+          printf '%s\n' "$default" | grep -F 'image: "alpine:latest"'
+          printf '%s\n' "$default" | grep -F 'command: ["sleep", "infinity"]'
+          if printf '%s\n' "$default" | grep -E 'logrotate|log-rotate-config'; then
+            echo "::error::Unexpected logrotate configuration"
+            exit 1
+          fi
+          printf '%s\n' "$default" | grep -Fx '    Logging.Rotation:'
+          printf '%s\n' "$default" | grep -Fx '      frequency: daily'
+          printf '%s\n' "$default" | grep -Fx '      maxRetentionPeriod: 720h'
+          printf '%s\n' "$default" | grep -Fx '      maxRetentionSize: 44000MB'
+          printf '%s\n' "$default" | grep -Fx '      maxSize: 500MB'
+          rendered="$(helm template test-release . ${{ matrix.args }} \
+            --set logviewer.enabled=false --set logviewer.resources.requests.cpu=777m \
+            --set loggingConfig.rotation.frequency=none --set loggingConfig.rotation.maxSize=600MB \
+            --set loggingConfig.rotation.maxRetentionSize=5000MB --set loggingConfig.rotation.maxRetentionPeriod=0)"
+          printf '%s\n' "$rendered" | grep -F 'name: logviewer'
+          printf '%s\n' "$rendered" | grep -F 'cpu: 777m'
+          printf '%s\n' "$rendered" | grep -Fx '    Logging.Rotation:'
+          printf '%s\n' "$rendered" | grep -Fx '      frequency: none'
+          printf '%s\n' "$rendered" | grep -Fx '      maxSize: 600MB'
+          printf '%s\n' "$rendered" | grep -Fx '      maxRetentionSize: 5000MB'
+          printf '%s\n' "$rendered" | grep -Fx '      maxRetentionPeriod: 0'
+
+      - name: Reject legacy rotation settings
+        run: |
+          for setting in 'loggingConfig.rotateSize=250M' 'loggingConfig.rotateCount=0'; do
+            if output="$(helm template test-release . ${{ matrix.args }} --set "$setting" 2>&1)"; then
+              echo "::error::Expected $setting to fail"
+              exit 1
+            fi
+            for suggestion in 'loggingConfig.rotation' 'frequency: none' '500M -> 500MB' 'rotateCount * rotateSize' 'maxRetentionPeriod: 0'; do
+              printf '%s\n' "$output" | grep -F "$suggestion"
+            done
+          done
 
   required-values:
     name: Required values validation

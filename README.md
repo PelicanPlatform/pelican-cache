@@ -16,6 +16,7 @@ This Helm chart collapses these three layers into a single, parameterized chart 
 
 - Kubernetes 1.24+
 - Helm 3.x
+- Pelican 26 or newer (the default image uses the chart's `appVersion`).
 - Optional: [cert-manager](https://cert-manager.io/) for creating certificates.
 - Pre-created Secrets for sensitive data (issuer keys, OIDC credentials, web UI passwords),
   see "Create Required Secrets" below.
@@ -61,7 +62,7 @@ The chart deploys a single Pod with two containers:
 | Container | Purpose | Optional |
 |---|---|---|
 | `pelican-cache` | Main Pelican cache process | No |
-| `logrotate` | Rotates Pelican log files | No |
+| `logviewer` | Provides tools for viewing Pelican log files | No |
 
 ### Pelican Configuration
 
@@ -132,14 +133,35 @@ Set `issuerKey.existingSecret` to that Secret name.
 
 | Parameter | Default | Description |
 |---|---|---|
-| `logging.persistence.separateVolume` | `true` | Provision a dedicated PVC for `/var/log/pelican`; when `false`, the `pelican` directory on the data volume is mounted at `/var/log/pelican` and also accessible at `/cache/pelican`. Logrotate always runs. |
+| `logging.persistence.separateVolume` | `true` | Provision a dedicated PVC for `/var/log/pelican`; when `false`, the `pelican` directory on the data volume is mounted at `/var/log/pelican` and also accessible at `/cache/pelican`. |
 | `logging.persistence.existingClaim` | `""` | Existing logging PVC name (if set, ignores `storageClass` and `size`) |
 | `logging.persistence.storageClass` | `""` | StorageClass for new logging PVC (required if `existingClaim` is not set and `separateVolume=true`) |
 | `logging.persistence.size` | `50Gi` | Logging PVC size (used when creating a new PVC) |
 | `loggingConfig.level` | `INFO` | Global Pelican log level |
 | `loggingConfig.cache` | `{}` | Per-subsystem log levels (map, e.g. `{Pss: debug, Pfc: debug}`) |
-| `loggingConfig.rotateSize` | `500M` | Log file size threshold that triggers rotation |
-| `loggingConfig.rotateCount` | `10` | Number of rotated log files to keep |
+| `loggingConfig.rotation.frequency` | `daily` | Rotate logs at this frequency (can be `hourly`, `daily`, or `none` to avoid time-based log rotation) |
+| `loggingConfig.rotation.maxRetentionPeriod` | `720h` | Delete old logs after this age (can be `0` to avoid time-based pruning) |
+| `loggingConfig.rotation.maxSize` | `500MB` | Rotate logs after they grow to this size. Can be `0` to avoid size-based log rotation) |
+| `loggingConfig.rotation.maxRetentionSize` | `44000MB` | Delete old logs after this size. Can be `0` to avoid size-based pruning) |
+
+`loggingConfig.rotation` allows you to specify [Pelican's Logging.Rotation parameters](https://docs.pelicanplatform.org/parameters#Logging-Rotation-Frequency).
+
+The default settings in this chart are appropriate for a log volume of `50Gi`.
+They keep logs for 30 days or until the total compressed size exceeds ~42 GiB.
+(Pelican uses "MB" and "GB" where Kubernetes uses "Mi" and "Gi".)
+
+**Note:** Previous log rotation settings (using loggingConfig.rotateSize and loggingConfig.rotateCount) are now an error.
+To migrate while keeping the same approximate behavior, set `loggingConfig.rotation` as follows:
+
+* Set `frequency` to `none` to disable time-based rotation.
+* Set `maxRetentionPeriod` to `0` to disable time-based retention.
+* Set `maxSize` to the old `loggingConfig.rotateSize`.
+* Set `maxRetentionSize` to the old `rotateCount` multiplied by `rotateSize`.
+
+The size of the logging volume must be at least `2 * MaxSize + MaxRetentionSize`,
+but we recommend at least `11 * MaxSize + MaxRetentionSize` to avoid crashing if logs arrive faster than they can be compressed.
+You do *not* need to reserve half the volume for log rotation anymore.
+
 
 ### Database (customization required)
 
@@ -223,11 +245,6 @@ The default federation is OSDF so OSDF caches do not need to change this section
 | `cache.image.repository` | `hub.opensciencegrid.org/pelican_platform/cache` | Cache container image |
 | `cache.image.tag` | `""` | Cache image tag (defaults to chart `appVersion` when empty) |
 | `cache.image.pullPolicy` | `IfNotPresent` | Image pull policy for the cache container |
-| `logrotate.image.repository` | `hub.opensciencegrid.org/opensciencegrid/logrotate` | Logrotate sidecar image |
-| `logrotate.image.tag` | `24-release` | Logrotate image tag |
-
-The logrotate sidecar always uses `imagePullPolicy: Always` and that behavior is
-not configurable.
 
 ### Cache Tuning (customization optional)
 
@@ -276,10 +293,10 @@ Note: When `hostNetwork` is enabled, a Service does not get created, in which ca
 | `cache.resources.requests.cpu` | `1000m` | Cache container CPU request |
 | `cache.resources.requests.memory` | `16Gi` | Cache container memory request |
 | `cache.resources.limits` | `{}` | Cache container limits |
-| `logrotate.resources.requests.cpu` | `1` | Logrotate CPU request |
-| `logrotate.resources.requests.memory` | `500M` | Logrotate memory request |
-| `logrotate.resources.limits.cpu` | `2` | Logrotate CPU limit |
-| `logrotate.resources.limits.memory` | `2G` | Logrotate memory limit |
+| `logviewer.resources.requests.cpu` | `1` | Logviewer CPU request |
+| `logviewer.resources.requests.memory` | `500M` | Logviewer memory request |
+| `logviewer.resources.limits.cpu` | `2` | Logviewer CPU limit |
+| `logviewer.resources.limits.memory` | `2G` | Logviewer memory limit |
 
 ### Optional Components
 
@@ -370,7 +387,7 @@ sitename: MY_PELICAN_CACHE
 
 cache:
   image:
-    tag: "v7.23.0"
+    tag: "v26.0.4"
   type: hostPath
   hostPath:
     path: /srv/pelican-cache/
@@ -402,13 +419,18 @@ service:
     metallb.universe.tf/address-pool: tiger-vlan5
 
 logging:
-  level: debug
+  level: info
   persistence:
     storageClass: 3x-replica-hdd
     size: 50Gi
   cache:
     Pss: debug
     Pfc: debug
+
+loggingConfig:
+  rotation:
+    maxSize: 500MB
+    maxRetentionSize: 49000MB
 
 database:
   persistence:

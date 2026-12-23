@@ -131,11 +131,12 @@ its own CA there.  So we use a different directory here and in the Pelican confi
             {{- toYaml . | nindent 12 }}
             {{- end }}
 
-        # ---- Logrotate sidecar ----
-        - name: logrotate
-          image: "{{ .Values.logrotate.image.repository }}:{{ .Values.logrotate.image.tag }}"
+        # ---- Log viewer sidecar ----
+        - name: logviewer
+          image: "alpine:latest"
+          command: ["sleep", "infinity"]
           imagePullPolicy: Always
-          {{- with .Values.logrotate.resources }}
+          {{- with .Values.logviewer.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -148,8 +149,6 @@ its own CA there.  So we use a different directory here and in the Pelican confi
               mountPath: /var/log/pelican
               subPath: pelican
             {{- end }}
-            - name: log-rotate-config
-              mountPath: /etc/logrotate.d/
 
       volumes:
         # TLS certificate (from cert-manager or existing Secret)
@@ -172,11 +171,6 @@ its own CA there.  So we use a different directory here and in the Pelican confi
               - key: config.yaml
                 path: config.yaml
                 mode: 0644
-
-        # Logrotate configuration
-        - name: log-rotate-config
-          configMap:
-            name: {{ include "pelican-cache.fullname" . }}-logrotate
 
         # Cache data volume (PVC or hostPath)
         {{- if eq .Values.cache.type "pvc" }}

@@ -4,7 +4,7 @@ This file provides context so that AI coding agents (GitHub Copilot, Cursor, Aid
 
 ## Project Overview
 
-This is a **Helm chart** (`pelican-cache`) that deploys a [Pelican Platform](https://pelicanplatform.org) **cache** server on Kubernetes, targeting the [Open Science Data Federation (OSDF)](https://osg-htc.org/services/osdf.html).
+This is a **Helm chart** (`pelican-cache`) that deploys a [Pelican Platform](https://pelicanplatform.org) **cache** server on Kubernetes, targeting the [Open Science Data Federation (OSDF)](https://osg-htc.org/services/osdf.html). It requires Pelican 26 or newer.
 
 ## Origin and Reference Implementation
 
@@ -49,7 +49,6 @@ pelican-cache/
     ├── networkpolicy.yaml               # NetworkPolicy (conditional)
     ├── certificate.yaml                 # cert-manager Certificate (conditional)
     ├── configmap-pelican.yaml           # Base + instance Pelican config (pelican.yaml + 50-instance.yaml)
-    ├── configmap-logrotate.yaml         # Logrotate configuration
     ├── configmap-xrootd.yaml            # Custom xrootd.conf (conditional)
     ├── pvc-cache-data.yaml              # Cache data PVC (conditional on type=pvc)
     ├── pvc-logging.yaml                 # Logging PVC (conditional on logging.persistence.separateVolume)
@@ -91,6 +90,8 @@ pelican-cache/
    - Optional features (Lotman, OIDC) have their required secrets/storage when enabled
 
 9. **Safe PVC rendering with `lookup`**: The PVC templates use the `pelican-cache.shouldRenderPvc` helper to render only when a PVC is absent or already managed by the same Helm release. This avoids Helm trying to adopt unrelated pre-existing PVCs while still allowing upgrades to manage release-owned PVC metadata.
+
+10. **Built-in log rotation**: Pelican manages rotation, with optional overrides in `loggingConfig.rotation`. An always-present `logviewer` sidecar mounts the logs for administrative access.
 
 ## Pelican-Specific Knowledge
 
