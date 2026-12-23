@@ -76,6 +76,10 @@ So we mount it at cert-orig instead (see deployment.yaml). */}}
     Logging.Cache:
       {{- toYaml .Values.loggingConfig.cache | nindent 6 }}
     {{- end }}
+    {{- with .Values.loggingConfig.rotation }}
+    Logging.Rotation:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
 
     Topology.DisableCacheX509: true
 

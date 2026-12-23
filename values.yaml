@@ -105,10 +105,8 @@ logging:
     # -- unless you are using existingClaim.
     size: 50Gi
 
-# -- Replace logrotate with a sidecar for viewing logs.
+# -- Sidecar for viewing logs
 logviewer:
-  # -- Log rotation must be configured separately when enabled.
-  enabled: false
   resources:
     requests:
       cpu: "1"
@@ -117,20 +115,7 @@ logviewer:
       cpu: "2"
       memory: "2G"
 
-# -- Logrotate sidecar configuration
-logrotate:
-  image:
-    repository: hub.opensciencegrid.org/opensciencegrid/logrotate
-    tag: "24-release"
-  resources:
-    requests:
-      cpu: "1"
-      memory: "500M"
-    limits:
-      cpu: "2"
-      memory: "2G"
-
-# -- Pelican logging and logrotate runtime settings.
+# -- Pelican logging runtime settings.
 loggingConfig:
   # -- Global Pelican log level
   level: INFO
@@ -142,10 +127,10 @@ loggingConfig:
   #   Scitokens: warn
   #   Http: warn
   #   Xrd: warn
-  # -- Logrotate file size threshold that triggers rotation (ignored by logviewer)
-  rotateSize: 500M
-  # -- Number of rotated log files to keep (ignored by logviewer)
-  rotateCount: 10
+  # -- Overrides for Pelican's built-in log rotation (Logging.Rotation).
+  rotation: {}
+  #   MaxSize: 500MB
+  #   MaxRetentionSize: 8GB
 
 # -- Database configuration
 database:

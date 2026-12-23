@@ -16,6 +16,7 @@ This Helm chart collapses these three layers into a single, parameterized chart 
 
 - Kubernetes 1.24+
 - Helm 3.x
+- Pelican 26 or newer (the default image uses the chart's `appVersion`).
 - Optional: [cert-manager](https://cert-manager.io/) for creating certificates.
 - Pre-created Secrets for sensitive data (issuer keys, OIDC credentials, web UI passwords),
   see "Create Required Secrets" below.
@@ -61,8 +62,7 @@ The chart deploys a single Pod with two containers:
 | Container | Purpose | Optional |
 |---|---|---|
 | `pelican-cache` | Main Pelican cache process | No |
-| `logrotate` | Rotates Pelican log files; can also be used to view them | Default sidecar |
-| `logviewer` | Provides tools for viewing Pelican log files without logrotate | Replaces `logrotate` when enabled |
+| `logviewer` | Provides tools for viewing Pelican log files | No |
 
 ### Pelican Configuration
 
@@ -139,14 +139,35 @@ Set `issuerKey.existingSecret` to that Secret name.
 | `logging.persistence.size` | `50Gi` | Logging PVC size (used when creating a new PVC) |
 | `loggingConfig.level` | `INFO` | Global Pelican log level |
 | `loggingConfig.cache` | `{}` | Per-subsystem log levels (map, e.g. `{Pss: debug, Pfc: debug}`) |
-| `logviewer.enabled` | `false` | Replace logrotate with an Alpine log-viewing sidecar |
-| `loggingConfig.rotateSize` | `500M` | Logrotate file size threshold; ignored when `logviewer.enabled` is `true` |
-| `loggingConfig.rotateCount` | `10` | Number of rotated log files to keep; ignored when `logviewer.enabled` is `true` |
+| `loggingConfig.rotation` | `{}` | Overrides for Pelican's `Logging.Rotation` settings |
 
-With `logviewer.enabled: true`, the chart does not configure log rotation.
-Configure Pelican's own log rotation separately to avoid unbounded log growth.
+Pelican handles log rotation itself. With no overrides, Pelican's defaults apply;
+see the [rotation parameters](https://docs.pelicanplatform.org/parameters#Logging-Rotation-Frequency).
 For example, view logs with `kubectl exec -it <pod> -c logviewer -- less /var/log/pelican/<logfile>`.
 The viewer uses `alpine:latest` and its own `logviewer.resources` settings.
+
+To approximate the previous logrotate defaults, configure:
+
+```yaml
+loggingConfig:
+  rotation:
+    Frequency: none
+    MaxSize: 500MB
+    MaxRetentionSize: 5000MB
+    MaxRetentionPeriod: 0
+```
+
+For custom legacy values, set `MaxSize` to the old `loggingConfig.rotateSize`
+using Pelican units (for example, `500M` becomes `500MB`) and
+`MaxRetentionSize` to the old `rotateCount` multiplied by `rotateSize`.
+The former defaults were `500M` and `10`. Pelican retains by total compressed
+size rather than number of files, so the results are approximate.
+The old `loggingConfig.rotateSize` and `loggingConfig.rotateCount` values must
+be removed before upgrading. If Helm reuses previous release values, use
+`--reset-values` and supply the migrated values file instead. Ensure any
+`cache.image.tag` override selects Pelican 26 or newer. If the old
+`logrotate.resources` settings were customized, configure `logviewer.resources`
+separately.
 
 ### Database (customization required)
 
@@ -230,11 +251,6 @@ The default federation is OSDF so OSDF caches do not need to change this section
 | `cache.image.repository` | `hub.opensciencegrid.org/pelican_platform/cache` | Cache container image |
 | `cache.image.tag` | `""` | Cache image tag (defaults to chart `appVersion` when empty) |
 | `cache.image.pullPolicy` | `IfNotPresent` | Image pull policy for the cache container |
-| `logrotate.image.repository` | `hub.opensciencegrid.org/opensciencegrid/logrotate` | Logrotate sidecar image |
-| `logrotate.image.tag` | `24-release` | Logrotate image tag |
-
-The logrotate sidecar always uses `imagePullPolicy: Always` and that behavior is
-not configurable.
 
 ### Cache Tuning (customization optional)
 
@@ -283,10 +299,6 @@ Note: When `hostNetwork` is enabled, a Service does not get created, in which ca
 | `cache.resources.requests.cpu` | `1000m` | Cache container CPU request |
 | `cache.resources.requests.memory` | `16Gi` | Cache container memory request |
 | `cache.resources.limits` | `{}` | Cache container limits |
-| `logrotate.resources.requests.cpu` | `1` | Logrotate CPU request |
-| `logrotate.resources.requests.memory` | `500M` | Logrotate memory request |
-| `logrotate.resources.limits.cpu` | `2` | Logrotate CPU limit |
-| `logrotate.resources.limits.memory` | `2G` | Logrotate memory limit |
 | `logviewer.resources.requests.cpu` | `1` | Logviewer CPU request |
 | `logviewer.resources.requests.memory` | `500M` | Logviewer memory request |
 | `logviewer.resources.limits.cpu` | `2` | Logviewer CPU limit |
@@ -381,7 +393,7 @@ sitename: MY_PELICAN_CACHE
 
 cache:
   image:
-    tag: "v7.23.0"
+    tag: "v26.0.4"
   type: hostPath
   hostPath:
     path: /srv/pelican-cache/

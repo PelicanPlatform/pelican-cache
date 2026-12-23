@@ -109,6 +109,9 @@ false
 Validate required values and conditional requirements.
 */}}
 {{- define "pelican-cache.validateRequiredValues" -}}
+{{- if or (hasKey .Values.loggingConfig "rotateSize") (hasKey .Values.loggingConfig "rotateCount") }}
+  {{- fail "loggingConfig.rotateSize and loggingConfig.rotateCount are no longer supported. Remove them and configure loggingConfig.rotation instead. To approximate the old logrotate behavior, set Frequency: none, MaxSize to the old rotateSize with Pelican units (e.g. 500M -> 500MB), MaxRetentionSize to rotateCount * rotateSize (e.g. 10 * 500M -> 5000MB), and MaxRetentionPeriod: 0. If an old value was omitted, use its previous default (rotateSize: 500M, rotateCount: 10)." }}
+{{- end }}
 {{- $cacheStorageType := .Values.cache.type | default "" }}
 {{- $loggingPersist := .Values.logging.persistence.separateVolume }}
 {{- $databasePersist := .Values.database.persistence.separateVolume }}

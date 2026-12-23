@@ -10,7 +10,6 @@ federation:
 cache:
   image:
     repository: hub.opensciencegrid.org/pelican_platform/osdf-cache
-    tag: "v7.23.0"
   type: hostPath
   hostPath:
     path: /srv/pelican-cache/
@@ -49,7 +48,7 @@ service:
     external-dns.alpha.kubernetes.io/hostname: osdf-uw-cache.svc.osdf-prod.chtc.io
     metallb.universe.tf/address-pool: tiger-vlan5
 
-logrotate:
+logviewer:
   resources:
     requests:
       cpu: "1"
