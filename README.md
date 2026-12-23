@@ -153,10 +153,10 @@ They keep logs for 30 days or until the total compressed size exceeds ~42 GiB.
 **Note:** Previous log rotation settings (using loggingConfig.rotateSize and loggingConfig.rotateCount) are now an error.
 To migrate while keeping the same approximate behavior, set `loggingConfig.rotation` as follows:
 
-* Set `Frequency` to `none` to disable time-based rotation.
-* Set `MaxRetentionPeriod` to `0` to disable time-based retention.
-* Set `MaxSize` to the old `loggingConfig.rotateSize`.
-* Set `MaxRetentionSize` to the old `rotateCount` multiplied by `rotateSize`.
+* Set `frequency` to `none` to disable time-based rotation.
+* Set `maxRetentionPeriod` to `0` to disable time-based retention.
+* Set `maxSize` to the old `loggingConfig.rotateSize`.
+* Set `maxRetentionSize` to the old `rotateCount` multiplied by `rotateSize`.
 
 The size of the logging volume must be at least `2 * MaxSize + MaxRetentionSize`,
 but we recommend at least `11 * MaxSize + MaxRetentionSize` to avoid crashing if logs arrive faster than they can be compressed.
@@ -429,8 +429,8 @@ logging:
 
 loggingConfig:
   rotation:
-    MaxSize: 500MB
-    MaxRetentionSize: 49000MB
+    maxSize: 500MB
+    maxRetentionSize: 49000MB
 
 database:
   persistence:

@@ -102,21 +102,26 @@ jobs:
           printf '%s\n' "$default" | grep -F 'name: logviewer'
           printf '%s\n' "$default" | grep -F 'image: "alpine:latest"'
           printf '%s\n' "$default" | grep -F 'command: ["sleep", "infinity"]'
-          if printf '%s\n' "$default" | grep -E 'logrotate|log-rotate-config|Logging.Rotation:'; then
-            echo "::error::Unexpected logrotate configuration or explicit rotation defaults"
+          if printf '%s\n' "$default" | grep -E 'logrotate|log-rotate-config'; then
+            echo "::error::Unexpected logrotate configuration"
             exit 1
           fi
+          printf '%s\n' "$default" | grep -Fx '    Logging.Rotation:'
+          printf '%s\n' "$default" | grep -Fx '      frequency: daily'
+          printf '%s\n' "$default" | grep -Fx '      maxRetentionPeriod: 720h'
+          printf '%s\n' "$default" | grep -Fx '      maxRetentionSize: 44000MB'
+          printf '%s\n' "$default" | grep -Fx '      maxSize: 500MB'
           rendered="$(helm template test-release . ${{ matrix.args }} \
             --set logviewer.enabled=false --set logviewer.resources.requests.cpu=777m \
-            --set loggingConfig.rotation.Frequency=none --set loggingConfig.rotation.MaxSize=500MB \
-            --set loggingConfig.rotation.MaxRetentionSize=5000MB --set loggingConfig.rotation.MaxRetentionPeriod=0)"
+            --set loggingConfig.rotation.frequency=none --set loggingConfig.rotation.maxSize=600MB \
+            --set loggingConfig.rotation.maxRetentionSize=5000MB --set loggingConfig.rotation.maxRetentionPeriod=0)"
           printf '%s\n' "$rendered" | grep -F 'name: logviewer'
           printf '%s\n' "$rendered" | grep -F 'cpu: 777m'
-          printf '%s\n' "$rendered" | grep -F 'Logging.Rotation:'
-          printf '%s\n' "$rendered" | grep -F 'Frequency: none'
-          printf '%s\n' "$rendered" | grep -F 'MaxSize: 500MB'
-          printf '%s\n' "$rendered" | grep -F 'MaxRetentionSize: 5000MB'
-          printf '%s\n' "$rendered" | grep -F 'MaxRetentionPeriod: 0'
+          printf '%s\n' "$rendered" | grep -Fx '    Logging.Rotation:'
+          printf '%s\n' "$rendered" | grep -Fx '      frequency: none'
+          printf '%s\n' "$rendered" | grep -Fx '      maxSize: 600MB'
+          printf '%s\n' "$rendered" | grep -Fx '      maxRetentionSize: 5000MB'
+          printf '%s\n' "$rendered" | grep -Fx '      maxRetentionPeriod: 0'
 
       - name: Reject legacy rotation settings
         run: |
@@ -125,7 +130,7 @@ jobs:
               echo "::error::Expected $setting to fail"
               exit 1
             fi
-            for suggestion in 'loggingConfig.rotation' 'Frequency: none' '500M -> 500MB' 'rotateCount * rotateSize' 'MaxRetentionPeriod: 0'; do
+            for suggestion in 'loggingConfig.rotation' 'frequency: none' '500M -> 500MB' 'rotateCount * rotateSize' 'maxRetentionPeriod: 0'; do
               printf '%s\n' "$output" | grep -F "$suggestion"
             done
           done
