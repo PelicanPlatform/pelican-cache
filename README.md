@@ -139,22 +139,16 @@ Set `issuerKey.existingSecret` to that Secret name.
 | `logging.persistence.size` | `50Gi` | Logging PVC size (used when creating a new PVC) |
 | `loggingConfig.level` | `INFO` | Global Pelican log level |
 | `loggingConfig.cache` | `{}` | Per-subsystem log levels (map, e.g. `{Pss: debug, Pfc: debug}`) |
-| `loggingConfig.rotation` | `{}` | Advanced log rotation settings, see below |
+| `loggingConfig.rotation.frequency` | `daily` | Rotate logs at this frequency (can be `hourly`, `daily`, or `none` to avoid time-based log rotation) |
+| `loggingConfig.rotation.maxRetentionPeriod` | `720h` | Delete old logs after this age (can be `0` to avoid time-based pruning) |
+| `loggingConfig.rotation.maxSize` | `500MB` | Rotate logs after they grow to this size. Can be `0` to avoid size-based log rotation) |
+| `loggingConfig.rotation.maxRetentionSize` | `44000MB` | Delete old logs after this size. Can be `0` to avoid size-based pruning) |
 
 `loggingConfig.rotation` allows you to specify [Pelican's Logging.Rotation parameters](https://docs.pelicanplatform.org/parameters#Logging-Rotation-Frequency).
 
-Pelican's default settings as of v26.0.4 are:
-
-```yaml
-Frequency: daily
-MaxSize: 100MB
-MaxRetentionSize: 1GB
-MaxRetentionPeriod: 720h
-```
-
-This does both time-based and size-based rotation and retention,
-keeping logs for 30 days or until the total compressed size exceeds 1 GiB.
-(Pelican uses "MB" and "GB" where Kubernetes uses "MiB" and "GiB".)
+The default settings in this chart are appropriate for a log volume of `50Gi`.
+They keep logs for 30 days or until the total compressed size exceeds ~42 GiB.
+(Pelican uses "MB" and "GB" where Kubernetes uses "Mi" and "Gi".)
 
 **Note:** Previous log rotation settings (using loggingConfig.rotateSize and loggingConfig.rotateCount) are now an error.
 To migrate while keeping the same approximate behavior, set `loggingConfig.rotation` as follows:
@@ -164,19 +158,8 @@ To migrate while keeping the same approximate behavior, set `loggingConfig.rotat
 * Set `MaxSize` to the old `loggingConfig.rotateSize`.
 * Set `MaxRetentionSize` to the old `rotateCount` multiplied by `rotateSize`.
 
-To approximate the previous logrotate defaults, configure:
-
-```yaml
-loggingConfig:
-  rotation:
-    MaxSize: 500MB
-    MaxRetentionSize: 5000MB
-    Frequency: none
-    MaxRetentionPeriod: 0
-```
-
-The size of the logging volume must be at least MaxSize + MaxRetentionSize;
-leave some extra headroom in case other files get created on the log volume.
+The size of the logging volume must be at least `2 * MaxSize + MaxRetentionSize`,
+but we recommend at least `11 * MaxSize + MaxRetentionSize` to avoid crashing if logs arrive faster than they can be compressed.
 You do *not* need to reserve half the volume for log rotation anymore.
 
 

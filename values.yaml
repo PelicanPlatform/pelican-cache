@@ -127,10 +127,12 @@ loggingConfig:
   #   Scitokens: warn
   #   Http: warn
   #   Xrd: warn
-  # -- Overrides for Pelican's built-in log rotation (Logging.Rotation).
-  rotation: {}
-  #   MaxSize: 500MB
-  #   MaxRetentionSize: 8GB
+  # -- Pelican Logging.Rotation settings
+  rotation:
+    frequency: daily
+    maxRetentionPeriod: 720h  # 30 days
+    maxSize: 500MB
+    maxRetentionSize: 44000MB
 
 # -- Database configuration
 database:
