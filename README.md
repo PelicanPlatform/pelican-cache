@@ -139,35 +139,46 @@ Set `issuerKey.existingSecret` to that Secret name.
 | `logging.persistence.size` | `50Gi` | Logging PVC size (used when creating a new PVC) |
 | `loggingConfig.level` | `INFO` | Global Pelican log level |
 | `loggingConfig.cache` | `{}` | Per-subsystem log levels (map, e.g. `{Pss: debug, Pfc: debug}`) |
-| `loggingConfig.rotation` | `{}` | Overrides for Pelican's `Logging.Rotation` settings |
+| `loggingConfig.rotation` | `{}` | Advanced log rotation settings, see below |
 
-Pelican handles log rotation itself. With no overrides, Pelican's defaults apply;
-see the [rotation parameters](https://docs.pelicanplatform.org/parameters#Logging-Rotation-Frequency).
-For example, view logs with `kubectl exec -it <pod> -c logviewer -- less /var/log/pelican/<logfile>`.
-The viewer uses `alpine:latest` and its own `logviewer.resources` settings.
+`loggingConfig.rotation` allows you to specify [Pelican's Logging.Rotation parameters](https://docs.pelicanplatform.org/parameters#Logging-Rotation-Frequency).
+
+Pelican's default settings as of v26.0.4 are:
+
+```yaml
+Frequency: daily
+MaxSize: 100MB
+MaxRetentionSize: 1GB
+MaxRetentionPeriod: 720h
+```
+
+This does both time-based and size-based rotation and retention,
+keeping logs for 30 days or until the total compressed size exceeds 1 GiB.
+(Pelican uses "MB" and "GB" where Kubernetes uses "MiB" and "GiB".)
+
+**Note:** Previous log rotation settings (using loggingConfig.rotateSize and loggingConfig.rotateCount) are now an error.
+To migrate while keeping the same approximate behavior, set `loggingConfig.rotation` as follows:
+
+* Set `Frequency` to `none` to disable time-based rotation.
+* Set `MaxRetentionPeriod` to `0` to disable time-based retention.
+* Set `MaxSize` to the old `loggingConfig.rotateSize`.
+* Set `MaxRetentionSize` to the old `rotateCount` multiplied by `rotateSize`.
 
 To approximate the previous logrotate defaults, configure:
 
 ```yaml
 loggingConfig:
   rotation:
-    Frequency: none
     MaxSize: 500MB
     MaxRetentionSize: 5000MB
+    Frequency: none
     MaxRetentionPeriod: 0
 ```
 
-For custom legacy values, set `MaxSize` to the old `loggingConfig.rotateSize`
-using Pelican units (for example, `500M` becomes `500MB`) and
-`MaxRetentionSize` to the old `rotateCount` multiplied by `rotateSize`.
-The former defaults were `500M` and `10`. Pelican retains by total compressed
-size rather than number of files, so the results are approximate.
-The old `loggingConfig.rotateSize` and `loggingConfig.rotateCount` values must
-be removed before upgrading. If Helm reuses previous release values, use
-`--reset-values` and supply the migrated values file instead. Ensure any
-`cache.image.tag` override selects Pelican 26 or newer. If the old
-`logrotate.resources` settings were customized, configure `logviewer.resources`
-separately.
+The size of the logging volume must be at least MaxSize + MaxRetentionSize;
+leave some extra headroom in case other files get created on the log volume.
+You do *not* need to reserve half the volume for log rotation anymore.
+
 
 ### Database (customization required)
 
@@ -425,13 +436,18 @@ service:
     metallb.universe.tf/address-pool: tiger-vlan5
 
 logging:
-  level: debug
+  level: info
   persistence:
     storageClass: 3x-replica-hdd
     size: 50Gi
   cache:
     Pss: debug
     Pfc: debug
+
+loggingConfig:
+  rotation:
+    MaxSize: 500MB
+    MaxRetentionSize: 49000MB
 
 database:
   persistence:
