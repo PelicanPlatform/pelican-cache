@@ -2,8 +2,8 @@ apiVersion: v2
 name: pelican-cache
 description: A Helm chart for deploying a Pelican Platform cache in the OSDF
 type: application
-version: "0.5.2"
-appVersion: "v7.26.2"
+version: "0.6.0"
+appVersion: "v26.0.4"
 home: https://pelicanplatform.org
 sources:
   - https://github.com/PelicanPlatform/pelican
